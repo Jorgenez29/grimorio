@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<!-- ===========================================================================
+     LA PUERTA
+     Lo único que se ve desde fuera. Pide la clave, abre «caja.bin», guarda la app
+     en el móvil y a partir de ahí sw.js ya no enseña esta página, sino la app.
+     =========================================================================== -->
+<head>
+  <meta charset="utf-8">
+  <title>Grimorio</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Grimorio">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icono-180.png">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      display: grid;
+      place-items: center;
+      min-height: 100dvh;
+      margin: 0;
+      padding: 24px;
+      background: radial-gradient(circle at 50% 20%, #3a1a4e, #14081d 65%) fixed;
+      color: #f3e7cf;
+      font: 20px/1.4 Georgia, serif;
+      text-align: center;
+    }
+    form { display: grid; gap: 16px; width: min(100%, 360px); }
+    img { width: 120px; margin: auto; border-radius: 27px; }
+    h1, p { margin: 0; }
+    input, button { width: 100%; min-height: 58px; border-radius: 16px; font: inherit; }
+    input {
+      padding: 0 16px;
+      border: 1px solid #8a6a9c;
+      background: #0006;
+      color: inherit;
+      text-align: center;
+    }
+    button { border: 0; background: #e9b35a; color: #241203; font-weight: bold; }
+    button:disabled { opacity: .6; }
+    #aviso { min-height: 1.4em; color: #ffb8a8; }
+    .pie { color: #b9a6c4; font-size: 16px; }
+  </style>
+</head>
+<body>
+  <form id="puerta">
+    <img src="icono-180.png" alt="">
+    <h1>Grimorio</h1>
+    <label for="clave">Escribe la clave. Solo te la pide esta vez.</label>
+    <input id="clave" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+    <button id="abrir">Abrir</button>
+    <p id="aviso" role="status"></p>
+    <p class="pie">App privada de uso personal. No es un producto oficial.</p>
+  </form>
+
+  <script src="caja.js"></script>
+  <script>
+    'use strict';
+    const form = document.getElementById('puerta'), field = document.getElementById('clave');
+    const openButton = document.getElementById('abrir'), notice = document.getElementById('aviso');
+
+    navigator.serviceWorker?.register('sw.js');
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      openButton.disabled = true;
+      notice.textContent = 'Abriendo…';
+      try {
+        const box = await Box.download();
+        const key = await Box.keyFrom(field.value, box);
+        await Box.install(box, key);
+        await Box.rememberKey(key);
+        await navigator.storage?.persist?.();   // pide al móvil que no borre la app guardada
+        await navigator.serviceWorker.ready;
+        location.reload();
+      } catch (error) {
+        openButton.disabled = false;
+        // OperationError es lo que da el descifrado cuando la clave no es la buena.
+        notice.textContent = error.name === 'OperationError'
+          ? 'Esa clave no es. Revísala y prueba otra vez.'
+          : 'No se ha podido abrir. Comprueba que tienes internet.';
+      }
+    });
+  </script>
+</body>
+</html>
